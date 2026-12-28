@@ -54,7 +54,7 @@ func install() error {
 	if err != nil {
 		return err
 	}
-	ipcCall(ipcReq{Op: "quit"}, 2*time.Second) // replace a running daemon
+	old, _ := ipcCall(ipcReq{Op: "quit"}, 2*time.Second) // replace a running daemon
 	switch runtime.GOOS {
 	case "windows":
 		// conhost --headless: a console program started by a logon task would otherwise open a window.
@@ -103,6 +103,9 @@ Start-ScheduledTask -TaskName lanpeer`)
 	}
 	for range 20 {
 		if _, err = ipcCall(ipcReq{Op: "status"}, time.Second); err == nil {
+			for _, s := range old.Handover { // idle sessions would stay unknown until their next prompt
+				ipcCall(ipcReq{Op: "restore", Session: &s}, time.Second)
+			}
 			fmt.Println("Installed. The daemon is running.")
 			firewallHelp()
 			return nil

@@ -153,6 +153,7 @@ type ipcResp struct {
 	Sessions []string         `json:"sessions,omitempty"`
 	Inbox    []heldMsg        `json:"inbox,omitempty"`
 	Skew     map[string]int64 `json:"skew,omitempty"`
+	Handover []session        `json:"handover,omitempty"` // answer to "quit", for the next daemon
 }
 
 func (d *daemon) serveIPC(l net.Listener, quit func()) error {
@@ -191,6 +192,10 @@ func (d *daemon) handleIPC(r ipcReq) ipcResp {
 	switch r.Op {
 	case "register":
 		d.register(r.Session)
+	case "restore": // from the previous daemon; a hook that already reached this one knows better
+		if r.Session != nil && d.sessions[r.Session.Socket].Socket == "" {
+			d.register(r.Session)
+		}
 	case "unregister":
 		// After /clear the new session may already own this socket.
 		if r.Session != nil && d.sessions[r.Session.Socket].SessionID == r.Session.SessionID {
@@ -217,6 +222,11 @@ func (d *daemon) handleIPC(r ipcReq) ipcResp {
 		}
 		return out
 	case "quit":
+		out := ipcResp{OK: true}
+		for _, s := range d.sessions {
+			out.Handover = append(out.Handover, s)
+		}
+		return out
 	default:
 		return ipcResp{Msg: "unknown op"}
 	}

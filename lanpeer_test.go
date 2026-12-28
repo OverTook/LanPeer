@@ -259,6 +259,25 @@ func TestSweepDropsDeadSessions(t *testing.T) {
 	}
 }
 
+func TestSessionsSurviveDaemonReplacement(t *testing.T) {
+	t.Parallel()
+	before, _ := startDaemon(t, "alpha", "whatever secret")
+	after, _ := startDaemon(t, "alpha", "whatever secret")
+	idle := session{SessionID: "i", Socket: "/idle", Token: "tok", Mode: "auto", ConfigDir: "/a", PID: 7}
+	before.handleIPC(ipcReq{Op: "register", Session: &idle})
+	before.handleIPC(ipcReq{Op: "register", Session: &session{Socket: "/active", Mode: "default"}})
+	after.handleIPC(ipcReq{Op: "register", Session: &session{Socket: "/active", Mode: "bypassPermissions"}})
+	for _, s := range before.handleIPC(ipcReq{Op: "quit"}).Handover {
+		after.handleIPC(ipcReq{Op: "restore", Session: &s})
+	}
+	if len(after.sessions) != 2 || after.sessions["/idle"] != idle {
+		t.Fatalf("idle session lost or changed: %+v", after.sessions)
+	}
+	if m := after.sessions["/active"].Mode; m != "bypassPermissions" {
+		t.Fatalf("an older mode replaced the current one: %q", m)
+	}
+}
+
 func TestHookOutput(t *testing.T) {
 	t.Parallel()
 	const nobody = "No reachable agents — none."
