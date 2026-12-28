@@ -1,6 +1,6 @@
 {
   "name": "lanpeer",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Connect Claude Code sessions across PCs and accounts on your LAN through ListAgents / SendMessage",
   "userConfig": {
     "secret": {

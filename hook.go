@@ -17,6 +17,7 @@ type hookInput struct {
 	SessionID string          `json:"session_id"`
 	Cwd       string          `json:"cwd"`
 	Mode      string          `json:"permission_mode"`
+	Reason    string          `json:"reason"`
 	AgentID   string          `json:"agent_id"`
 	Tool      string          `json:"tool_name"`
 	Input     json.RawMessage `json:"tool_input"`
@@ -47,7 +48,10 @@ func runHook(in io.Reader, out io.Writer, ipc ipcFunc) {
 			json.NewEncoder(out).Encode(map[string]string{"systemMessage": "Cannot reach the lanpeer daemon. Run `lanpeer install` or `lanpeer doctor`."})
 		}
 	case "SessionEnd":
-		ipc(ipcReq{Op: "unregister", Session: s}, time.Second)
+		// /clear keeps the process and its permission mode; the SessionStart that follows takes over the entry.
+		if h.Reason != "clear" {
+			ipc(ipcReq{Op: "unregister", Session: s}, time.Second)
+		}
 	case "UserPromptSubmit", "PreToolUse":
 		ipc(ipcReq{Op: "register", Session: s}, time.Second)
 	case "PostToolUse":

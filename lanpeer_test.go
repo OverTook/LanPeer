@@ -365,3 +365,21 @@ func TestSessionInfo(t *testing.T) {
 		}
 	}
 }
+
+func TestClearKeepsPermissionMode(t *testing.T) {
+	d, _ := startDaemon(t, "alpha", "whatever secret")
+	t.Setenv("CLAUDE_CODE_MESSAGING_SOCKET", "/s")
+	hook := func(in string) {
+		runHook(strings.NewReader(in), io.Discard, func(r ipcReq, _ time.Duration) (ipcResp, error) { return d.handleIPC(r), nil })
+	}
+	hook(`{"hook_event_name":"UserPromptSubmit","session_id":"a","permission_mode":"default"}`)
+	hook(`{"hook_event_name":"SessionEnd","session_id":"a","reason":"clear"}`)
+	hook(`{"hook_event_name":"SessionStart","session_id":"b","source":"clear"}`)
+	if s := d.sessions["/s"]; s.Mode != "default" || s.SessionID != "b" {
+		t.Fatalf("after /clear: %+v", s)
+	}
+	hook(`{"hook_event_name":"SessionEnd","session_id":"b","reason":"prompt_input_exit"}`)
+	if len(d.sessions) != 0 {
+		t.Fatal("ended session still registered")
+	}
+}

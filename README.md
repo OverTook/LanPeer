@@ -14,6 +14,10 @@ they show up in the built-in `ListAgents` and answer to `SendMessage`.
 
 [Install](#-install) · [Usage](#-usage) · [Configuration](#%EF%B8%8F-configuration) · [Held messages](#-held-messages) · [Security](#-security) · [Troubleshooting](#-troubleshooting) · [Uninstall](#-uninstall)
 
+<img src="docs/demo.gif" alt="A Claude Code session on a desktop asks a session on a laptop about an API change, gets the answer, and fixes the code" width="100%">
+
+<sub>Real Claude Code sessions and lanpeer. The laptop is a Linux container, and model replies are scripted.</sub>
+
 </div>
 
 ---
