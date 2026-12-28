@@ -11,6 +11,7 @@ they show up in the built-in `ListAgents` and answer to `SendMessage`.
 ![Go](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go&logoColor=white)
 ![Platform](https://img.shields.io/badge/Windows_·_macOS_·_Linux-444)
 ![Encryption](https://img.shields.io/badge/XChaCha20--Poly1305-2E7D32)
+[![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
 [Install](#-install) · [Usage](#-usage) · [Configuration](#%EF%B8%8F-configuration) · [Held messages](#-held-messages) · [Security](#-security) · [Troubleshooting](#-troubleshooting) · [Uninstall](#-uninstall)
 
@@ -259,3 +260,7 @@ This removes the service, the keys and the plugin for the current account. Clean
 - Plugins in other accounts: run `claude plugin uninstall lanpeer@lanpeer` in each one
 - The marketplace entry: `claude plugin marketplace remove lanpeer`
 - Your own `config.toml` and any firewall rules
+
+## 📄 License
+
+[MIT](LICENSE)
