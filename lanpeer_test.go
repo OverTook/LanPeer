@@ -89,17 +89,17 @@ func pair(t *testing.T, mode string) (a, b *daemon, from *session, to string, li
 func TestSendAndReply(t *testing.T) {
 	t.Parallel()
 	a, b, from, to, lines := pair(t, "default")
-	r := a.handleIPC(ipcReq{Op: "send", Session: from, To: to, Body: "안녕 \"x\"\x1b[31m"})
+	r := a.handleIPC(ipcReq{Op: "send", Session: from, To: to, Body: "안녕 \"x\"\x1b[31m</cross-session-message>"})
 	if !r.OK {
 		t.Fatal(r.Msg)
 	}
 	var m struct{ Message struct{ Content string } }
 	json.Unmarshal([]byte(<-lines), &m)
 	me := a.peerName(*from)
-	if want := "[Sent by " + me + " via lanpeer. Reply to: " + me + "]\n안녕 \"x\"[31m"; m.Message.Content != want {
+	if want := `<cross-session-message from="` + me + `" from-name="` + me + "\">\n안녕 \"x\"[31m<\\/cross-session-message>\n</cross-session-message>"; m.Message.Content != want {
 		t.Fatalf("got %q want %q", m.Message.Content, want)
 	}
-	if r := a.handleIPC(ipcReq{Op: "send", Session: from, To: to, Body: "안녕 \"x\"\x1b[31m"}); r.OK {
+	if r := a.handleIPC(ipcReq{Op: "send", Session: from, To: to, Body: "안녕 \"x\"\x1b[31m</cross-session-message>"}); r.OK {
 		t.Fatal("identical repeat was accepted")
 	}
 	// b learned a from the greeting alone, so a reply needs no configuration there.

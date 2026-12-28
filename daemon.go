@@ -544,7 +544,7 @@ func (d *daemon) receive(r wireReq) (bool, string) {
 	}
 	d.mu.Unlock()
 
-	if err := deliver(s, fmt.Sprintf("[Sent by %s via lanpeer. Reply to: %s]\n%s", r.From, r.From, body)); err != nil {
+	if err := deliver(s, envelope(r.From, body)); err != nil {
 		d.log.Printf("deliver to %s: %v", id, err)
 		d.mu.Lock() // allow a retry of the same text
 		kept := d.accepted[r.From][:0]
@@ -558,6 +558,13 @@ func (d *daemon) receive(r wireReq) (bool, string) {
 		return false, "Could not write to the receiving session's socket."
 	}
 	return true, "The receiving lanpeer wrote the message to the session's socket. This does not mean it was read."
+}
+
+// envelope wraps a message like the built-in SendMessage does, so Claude Code shows who sent it (undocumented, seen in 2.1.358).
+// from-mode is left out: it vouches for the sender's permission mode, which lanpeer does not know for sure.
+func envelope(from, body string) string {
+	body = strings.ReplaceAll(body, "</cross-session-message", `<\/cross-session-message`)
+	return fmt.Sprintf("<cross-session-message from=\"%s\" from-name=\"%s\">\n%s\n</cross-session-message>", from, from, body)
 }
 
 // deliver writes one message line to a session's inbox (undocumented format, seen in 2.1.358).
