@@ -70,7 +70,7 @@ func show(cmd string) error {
 			fmt.Printf("%s: %d session(s)\n", m, n)
 		}
 		for _, r := range st.Remotes {
-			fmt.Printf("  %s  ·  %s\n", r.Name, r.Folder)
+			fmt.Println("  " + r.Info.line(r.Name))
 		}
 		if len(st.Machines) == 0 {
 			fmt.Println("No other PC found. Run `lanpeer doctor` to check.")

@@ -28,6 +28,7 @@ import (
 )
 
 const (
+	protocol      = 2 // raise when the wire format changes; different versions ignore each other
 	announceEvery = 5 * time.Second
 	peerTTL       = 30 * time.Second
 	maxSkew       = 60 * time.Second
@@ -47,6 +48,7 @@ type session struct {
 	ConfigDir string `json:"config_dir"`      // Claude Code lists only sessions that share this
 	Token     string `json:"token,omitempty"` // Windows only, never written to disk
 	Mode      string `json:"mode,omitempty"`
+	PID       int    `json:"pid,omitempty"`
 }
 
 // shortID comes from the socket, not the session ID, so the name survives /clear and /resume.
@@ -58,7 +60,7 @@ func (s session) shortID() string {
 type peer struct {
 	name     string
 	addr     string
-	sessions map[string]string // short ID -> folder
+	sessions map[string]sessionInfo // by short ID
 	seen     time.Time
 }
 
@@ -134,8 +136,9 @@ type ipcReq struct {
 }
 
 type remote struct {
-	Name   string `json:"name"`
-	Folder string `json:"folder"`
+	Name  string      `json:"name"`
+	Info  sessionInfo `json:"info"`
+	Local bool        `json:"local,omitempty"`
 }
 
 type ipcResp struct {
@@ -206,7 +209,7 @@ func (d *daemon) handleIPC(r ipcReq) ipcResp {
 			if mode == "" {
 				mode = "mode unknown"
 			}
-			out.Sessions = append(out.Sessions, fmt.Sprintf("%s  ·  %s  ·  %s", d.peerName(s), baseName(s.Cwd), mode))
+			out.Sessions = append(out.Sessions, s.info().line(d.peerName(s))+"  ·  "+mode)
 		}
 		sort.Strings(out.Sessions)
 		for k, v := range d.skew {
@@ -280,15 +283,15 @@ func (d *daemon) remotes(viewer *session) []remote {
 	var out []remote
 	for _, s := range d.sessions {
 		if viewer != nil && s.ConfigDir != viewer.ConfigDir {
-			out = append(out, remote{d.peerName(s), baseName(s.Cwd) + " (this PC)"})
+			out = append(out, remote{d.peerName(s), s.info(), true})
 		}
 	}
 	for _, p := range d.peers {
 		if time.Since(p.seen) >= peerTTL {
 			continue
 		}
-		for id, folder := range p.sessions {
-			out = append(out, remote{"lanpeer-" + p.name + "-" + id, folder})
+		for id, info := range p.sessions {
+			out = append(out, remote{"lanpeer-" + p.name + "-" + id, info, false})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
@@ -492,12 +495,7 @@ func (d *daemon) receive(r wireReq) (bool, string) {
 		return false, "Invalid message."
 	}
 	// Bodies reach a terminal through `lanpeer inbox`: drop control characters.
-	body := strings.Map(func(c rune) rune {
-		if (c < 0x20 && c != '\n' && c != '\t') || (c >= 0x7f && c < 0xa0) {
-			return -1
-		}
-		return c
-	}, r.Body)
+	body := dropControls(r.Body)
 	id := r.To[strings.LastIndex(r.To, "-")+1:]
 	now := time.Now()
 	sum := sha256.Sum256([]byte(r.To + "\x00" + body))
@@ -598,10 +596,11 @@ func (d *daemon) announcement() *announce {
 	if d.keys == nil {
 		return nil
 	}
-	a := announce{V: 1, MachineID: d.st.MachineID, Name: d.st.Name, Port: d.cfg.TCPPort,
+	a := announce{V: protocol, MachineID: d.st.MachineID, Name: d.st.Name, Port: d.cfg.TCPPort,
 		TS: time.Now().Unix(), Nonce: rand.Text(), Sessions: []annoSession{}}
 	for _, s := range d.sessions {
-		a.Sessions = append(a.Sessions, annoSession{s.shortID(), d.keys.seal([]byte(baseName(s.Cwd)), "folder")})
+		info, _ := json.Marshal(s.info())
+		a.Sessions = append(a.Sessions, annoSession{s.shortID(), d.keys.seal(info, "info")})
 	}
 	a.HMAC = d.keys.mac(a)
 	return &a
@@ -629,10 +628,11 @@ func (d *daemon) learn(k *keys, a announce, host string, port int) {
 	if port == 0 {
 		port = a.Port
 	}
-	p := peer{name: name, addr: net.JoinHostPort(host, strconv.Itoa(port)), sessions: map[string]string{}, seen: time.Now()}
+	p := peer{name: name, addr: net.JoinHostPort(host, strconv.Itoa(port)), sessions: map[string]sessionInfo{}, seen: time.Now()}
 	for _, s := range a.Sessions {
-		if folder, _, err := k.open(s.Folder, "folder"); err == nil {
-			p.sessions[cleanName(s.ID, a.MachineID)] = strings.Join(strings.Fields(string(folder)), " ")
+		var info sessionInfo
+		if b, _, err := k.open(s.Info, "info"); err == nil && json.Unmarshal(b, &info) == nil {
+			p.sessions[cleanName(s.ID, a.MachineID)] = info
 		}
 	}
 	d.peers[a.MachineID] = p

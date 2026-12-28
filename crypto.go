@@ -52,7 +52,7 @@ func (k *keys) open(box []byte, aad string) (plain []byte, nonce string, err err
 	return plain, string(n), err
 }
 
-// announce is broadcast signed but not encrypted, so folder names travel sealed.
+// announce is broadcast signed but not encrypted, so what the sessions are about travels sealed.
 type announce struct {
 	V         int           `json:"v"`
 	MachineID string        `json:"machine_id"`
@@ -65,8 +65,8 @@ type announce struct {
 }
 
 type annoSession struct {
-	ID     string `json:"id"`
-	Folder []byte `json:"folder"` // sealed
+	ID   string `json:"id"`
+	Info []byte `json:"info"` // sealed sessionInfo
 }
 
 func (k *keys) mac(a announce) string {
@@ -78,5 +78,5 @@ func (k *keys) mac(a announce) string {
 }
 
 func (k *keys) verify(a announce) bool {
-	return a.V == 1 && hmac.Equal([]byte(a.HMAC), []byte(k.mac(a)))
+	return a.V == protocol && hmac.Equal([]byte(a.HMAC), []byte(k.mac(a)))
 }

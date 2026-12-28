@@ -18,12 +18,17 @@ they show up in the built-in `ListAgents` and answer to `SendMessage`.
 
 ---
 
-When Claude calls `ListAgents`, sessions on your other PCs and accounts are listed too:
+When Claude calls `ListAgents`, sessions on your other PCs and accounts appear below the built-in ones, in the same format:
 
 ```text
-Sessions on the user's other PCs, or under another account on this PC (send with SendMessage, using the exact name as `to`):
-  lanpeer-macbook-f96e  ·  api-server
-  lanpeer-desktop-0973  ·  web-client (this PC)
+Peer sessions (1):
+  frontend-fix [286d4e]  ·  interactive  ·  idle  ·  started 19s ago
+
+Peer sessions on the user's other PCs (1) — SendMessage `to` is the lanpeer-… name; the brackets hold the session's title:
+  lanpeer-macbook-7e68 [payment-api]  ·  interactive  ·  busy  ·  started 2h ago
+
+Peer sessions under the user's other accounts on this PC (1) — SendMessage `to` is the lanpeer-… name; the brackets hold the session's title:
+  lanpeer-desktop-f926 [checkout-bug]  ·  interactive  ·  waiting  ·  started 5m ago
 ```
 
 ## ✨ Features
@@ -33,7 +38,7 @@ Sessions on the user's other PCs, or under another account on this PC (send with
 | 🔌 **No new tools** | Claude keeps using `ListAgents` and `SendMessage` as it already does |
 | 👥 **Works across accounts** | Sessions connect when they share a secret, whatever account they use |
 | 📡 **Automatic discovery** | PCs on the same LAN find each other within seconds. On restricted networks, list addresses by hand |
-| 🔒 **Encrypted** | Messages and folder names are encrypted, and replayed packets are rejected |
+| 🔒 **Encrypted** | Messages and session details are encrypted, and replayed packets are rejected |
 | ✋ **Bypass protection** | Messages to sessions that skip permission prompts are held, not injected |
 | 📦 **One binary** | The daemon, hooks and CLI are all in `lanpeer` |
 
@@ -125,7 +130,7 @@ Just ask Claude:
 
 > Ask the session on my MacBook whether the API response format changed.
 
-Remote sessions are named `lanpeer-<PC name>-<4 characters>`.
+Remote sessions are addressed as `lanpeer-<PC name>-<4 characters>`. The brackets show the title you set with `/rename`, or one based on the folder. Changes to the title and status show up within a few seconds.
 
 > [!NOTE]
 > A successful send means the receiving daemon wrote the message to the session's socket. It does not mean the message was read.
@@ -182,7 +187,7 @@ Any device that knows the secret is treated as yours.
 
 | Data | On the LAN |
 |---|---|
-| Message text, folder names | 🔒 Encrypted (XChaCha20-Poly1305) |
+| Message text, session titles, types, status and start times | 🔒 Encrypted (XChaCha20-Poly1305) |
 | PC name, 4-character session ID, port | 👀 **Readable by anyone** (signed only) |
 | Secret | 🚫 Never sent |
 
@@ -199,6 +204,7 @@ Run `lanpeer doctor` first.
 
 <br>
 
+- Use the same lanpeer version on every PC. Versions 0.1.0 and 0.1.1 cannot see 0.1.2 or later.
 - Check that every PC uses the same secret. The daemon keeps one key per PC, so if accounts on one PC use different secrets, the session started last wins.
 - PCs whose clocks differ by more than 60 seconds cannot see each other.
 - If your network blocks broadcasts, add the other PC's address to `peers`.
@@ -236,7 +242,7 @@ Tested with Claude Code 2.1.358 against a fake API server.
 | Automatic LAN discovery on Windows | ⚠️ Not tested (only with `peers`) |
 | macOS | ⚠️ Automated tests and service install pass; not tried with real Claude Code sessions |
 
-The message format that session sockets accept is undocumented, so a Claude Code update could break delivery.
+The message format that session sockets accept is undocumented, so a Claude Code update could break delivery. Titles and status come from an undocumented file too; without it, only the folder name is shown.
 
 ## 🧹 Uninstall
 

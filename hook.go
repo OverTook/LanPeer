@@ -2,10 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -30,6 +32,7 @@ func runHook(in io.Reader, out io.Writer, ipc ipcFunc) {
 		return
 	}
 	s := &session{SessionID: h.SessionID, Cwd: h.Cwd, Mode: h.Mode, Socket: os.Getenv("CLAUDE_CODE_MESSAGING_SOCKET"), ConfigDir: claudeConfigDir()}
+	s.PID, _ = strconv.Atoi(os.Getenv("CLAUDE_PID"))
 	if runtime.GOOS == "windows" {
 		s.Token = os.Getenv("CLAUDE_CODE_MESSAGING_TOKEN")
 	}
@@ -90,9 +93,21 @@ func listResult(raw json.RawMessage, s *session, ipc ipcFunc) any {
 		listing = strings.TrimSpace(strings.Replace(listing, nobody, "", 1))
 	}
 	var b strings.Builder
-	b.WriteString(listing + "\n\nSessions on the user's other PCs, or under another account on this PC (send with SendMessage, using the exact name as `to`):")
-	for _, r := range st.Remotes {
-		b.WriteString("\n  " + r.Name + "  ·  " + r.Folder)
+	b.WriteString(listing)
+	for _, group := range []struct {
+		title string
+		local bool
+	}{{"Peer sessions on the user's other PCs", false}, {"Peer sessions under the user's other accounts on this PC", true}} {
+		rows, n := "", 0
+		for _, r := range st.Remotes {
+			if r.Local == group.local {
+				rows += "\n  " + r.Info.line(r.Name)
+				n++
+			}
+		}
+		if n > 0 {
+			fmt.Fprintf(&b, "\n\n%s (%d) — SendMessage `to` is the lanpeer-… name; the brackets hold the session's title:%s", group.title, n, rows)
+		}
 	}
 	m["listing"], _ = json.Marshal(b.String())
 	return m
@@ -107,7 +122,8 @@ func sendResult(h hookInput, s *session, ipc ipcFunc) any {
 	if json.Unmarshal(h.Response, &orig) != nil || orig.Success {
 		return nil // already delivered by Claude Code itself
 	}
-	r, err := ipc(ipcReq{Op: "send", Session: s, To: in.To, Body: in.Message}, 13*time.Second)
+	to, _, _ := strings.Cut(in.To, " [") // a whole row copied from the listing
+	r, err := ipc(ipcReq{Op: "send", Session: s, To: to, Body: in.Message}, 13*time.Second)
 	if err != nil {
 		return nil
 	}

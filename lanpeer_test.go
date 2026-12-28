@@ -80,7 +80,7 @@ func pair(t *testing.T, mode string) (a, b *daemon, from *session, to string, li
 	b.handleIPC(ipcReq{Op: "register", Session: target})
 	a.greet(baddr)
 	r := a.handleIPC(ipcReq{Op: "status"}).Remotes
-	if len(r) != 1 || r[0].Folder != "proj" {
+	if len(r) != 1 || r[0].Info.Title != "proj" {
 		t.Fatalf("remotes = %+v", r)
 	}
 	return a, b, from, r[0].Name, lines
@@ -273,11 +273,14 @@ func TestHookOutput(t *testing.T) {
 		runHook(strings.NewReader(in), &out, f)
 		return out.String()
 	}
-	got := run(list, up(ipcResp{Remotes: []remote{{"lanpeer-b-0001", "proj"}}}))
-	if !strings.Contains(got, `lanpeer-b-0001  ·  proj`) || !strings.Contains(got, "12345678901234567890") || strings.Count(got, nobody) != 1 {
+	got := run(list, up(ipcResp{Remotes: []remote{{Name: "lanpeer-b-0001", Info: sessionInfo{Title: "checkout-bug", Kind: "interactive", Status: "busy", Started: time.Now().Add(-90 * time.Minute).UnixMilli()}},
+		{Name: "lanpeer-c-0002", Info: sessionInfo{Title: "proj\n  fake"}, Local: true}}}))
+	if !strings.Contains(got, `other PCs (1) — SendMessage `+"`to`"+` is the lanpeer-… name; the brackets hold the session's title:\n  lanpeer-b-0001 [checkout-bug]  ·  interactive  ·  busy  ·  started 1h ago\n\n`) || !strings.Contains(got, `\n  lanpeer-c-0002 [proj fake]"`) || !strings.Contains(got, "12345678901234567890") || strings.Count(got, nobody) != 1 {
 		t.Fatal(got)
 	}
-	if got := run(send("lanpeer-b-0001", "false"), up(ipcResp{OK: true, Msg: "sent"})); !strings.Contains(got, `"success":true`) {
+	if got := run(send("lanpeer-b-0001 [checkout-bug]", "false"), func(r ipcReq, _ time.Duration) (ipcResp, error) {
+		return ipcResp{OK: r.To == "lanpeer-b-0001", Msg: "sent"}, nil
+	}); !strings.Contains(got, `"success":true`) {
 		t.Fatal(got)
 	}
 	if got := run(send("lanpeer-b-0001", "false"), up(ipcResp{Msg: "gone"})); !strings.Contains(got, `"success":false`) {
@@ -340,5 +343,25 @@ func TestOtherConfigDirOnSamePC(t *testing.T) {
 	}
 	if send(me).OK {
 		t.Fatal("sent to itself")
+	}
+}
+
+func TestSessionInfo(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	os.Mkdir(filepath.Join(dir, "sessions"), 0o700)
+	os.WriteFile(filepath.Join(dir, "sessions", "7.json"), []byte(`{"messagingSocketPath":"/s","name":"checkout-bug","kind":"interactive","status":"waiting","startedAt":5}`), 0o600)
+	s := session{PID: 7, ConfigDir: dir, Socket: "/s", Cwd: "/a/proj"}
+	if got := s.info(); got != (sessionInfo{"checkout-bug", "interactive", "waiting", 5}) {
+		t.Errorf("info = %+v", got)
+	}
+	s.Socket = "/reused-pid"
+	if got := s.info(); got != (sessionInfo{Title: "proj"}) {
+		t.Errorf("info of another session = %+v", got)
+	}
+	for sec, want := range map[int]string{-5: "0s", 59: "59s", 60: "1m", 3599: "59m", 9000: "2h", 90000: "1d"} {
+		if got := ago(time.Duration(sec) * time.Second); got != want {
+			t.Errorf("ago(%d) = %s, want %s", sec, got, want)
+		}
 	}
 }
