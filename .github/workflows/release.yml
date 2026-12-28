@@ -37,6 +37,8 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - name: Check that the tag matches the plugin version
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version plugin/.claude-plugin/plugin.json)"
       - name: Build
         run: |
           mkdir dist
@@ -50,3 +52,34 @@ jobs:
       - run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
+
+  # Runs the plugin's setup script against the published release of its version, twice to cover updating.
+  setup:
+    needs: [test, release]
+    if: ${{ !cancelled() && needs.test.result == 'success' && needs.release.result != 'failure' }}
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          foreach ($i in 1, 2) {
+            powershell -NoProfile -ExecutionPolicy Bypass -File plugin/scripts/setup.ps1
+            if ($LASTEXITCODE) { exit 1 }
+            $env:Path += ";$env:USERPROFILE\.local\bin"
+          }
+          if (Test-Path "$env:USERPROFILE\.local\bin\lanpeer.old.exe") { throw 'old program left behind' }
+          lanpeer status
+          exit $LASTEXITCODE
+      - if: runner.os != 'Windows'
+        run: |
+          export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+          sh plugin/scripts/setup.sh
+          export PATH="$HOME/.local/bin:$PATH"
+          sh plugin/scripts/setup.sh
+          lanpeer status

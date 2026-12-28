@@ -59,7 +59,37 @@ Do this **on every PC**. You need Claude Code 2.1.224 or later (2.1.234 on nativ
 > [!IMPORTANT]
 > lanpeer opens ports and broadcasts on the network. Before using it at work, check that your company's security policy allows this, and use different secrets for work and home.
 
-**1. Download the binary** for your PC from the [latest release](https://github.com/OverTook/LanPeer/releases/latest).
+**1. Pick a secret.** Create one long random value and use it on every PC and account, for example with `openssl rand -base64 32` or a password manager.
+
+**2. Install the plugin.** Run this inside Claude Code and enter the secret when asked. If you use several accounts, repeat it for each one.
+
+```text
+/plugin marketplace add OverTook/LanPeer
+/plugin install lanpeer@lanpeer
+```
+
+**3. Set up this PC.** Start a new session and run:
+
+```text
+/lanpeer:setup
+```
+
+Claude downloads the program for your OS, checks it, and registers the background service. Until this is done, Claude Code reports hook errors because the program is missing. On Windows, Claude also shows you firewall commands to run yourself in an administrator PowerShell.
+
+**4. Start another new session** so the service receives your secret, then check the setup:
+
+```sh
+lanpeer doctor
+```
+
+To update, update the plugin and run `/lanpeer:setup` again. Your keys and settings are kept.
+
+<details>
+<summary>Installing the program by hand</summary>
+
+<br>
+
+Download the file for your PC from the [latest release](https://github.com/OverTook/LanPeer/releases/latest).
 
 | | Intel / AMD | ARM |
 |---|---|---|
@@ -67,37 +97,14 @@ Do this **on every PC**. You need Claude Code 2.1.224 or later (2.1.234 on nativ
 | macOS | `lanpeer-darwin-amd64.tar.gz` | `lanpeer-darwin-arm64.tar.gz` (Apple silicon) |
 | Linux | `lanpeer-linux-amd64.tar.gz` | `lanpeer-linux-arm64.tar.gz` |
 
-Extract it and move `lanpeer` (`lanpeer.exe` on Windows) to a folder on your PATH, or the hooks cannot run. If you used Claude Code's native installer, `~/.local/bin` is already on it.
+Extract it, move `lanpeer` (`lanpeer.exe` on Windows) to a folder on your PATH such as `~/.local/bin`, and run `lanpeer install`.
 
-The binaries are not code-signed. On macOS, clear the download flag with `xattr -d com.apple.quarantine ~/.local/bin/lanpeer`. On Windows, SmartScreen may ask you to confirm.
+The binaries are not code-signed. If you downloaded with a browser on macOS, clear the download flag with `xattr -d com.apple.quarantine ~/.local/bin/lanpeer`. On Windows, SmartScreen may ask you to confirm.
 
-**2. Register the daemon as a service.** If it prints firewall commands, run them yourself.
-
-```sh
-lanpeer install
-```
-
-**3. Create a secret.** Do this once, then use the same value on every PC and account.
-
-```sh
-lanpeer keygen
-```
-
-**4. Install the plugin.** Run this inside Claude Code and enter the secret when asked. If you use several accounts, repeat it for each one.
-
-```text
-/plugin marketplace add OverTook/LanPeer
-/plugin install lanpeer@lanpeer
-```
-
-**5. Check the setup.** Start a new session, then run:
-
-```sh
-lanpeer doctor
-```
+</details>
 
 <details>
-<summary>Building from source, and updating</summary>
+<summary>Building from source</summary>
 
 <br>
 
@@ -107,9 +114,8 @@ With Go 1.26 or later, this installs to `~/go/bin`, which must be on your PATH:
 git clone https://github.com/OverTook/LanPeer.git
 cd LanPeer
 go install .
+lanpeer install
 ```
-
-Windows cannot overwrite a running executable. To update there, run `lanpeer uninstall` first and then install again.
 
 </details>
 
