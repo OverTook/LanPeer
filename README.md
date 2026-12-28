@@ -228,7 +228,7 @@ Tested with Claude Code 2.1.358 against a fake API server.
 |---|---|
 | Windows 11, Linux (containers) | ✅ Listing, sending and replying work |
 | Automatic LAN discovery on Windows | ⚠️ Not tested (only with `peers`) |
-| macOS | ⚠️ Builds, but has not been run |
+| macOS | ⚠️ Automated tests and service install pass; not tried with real Claude Code sessions |
 
 The message format that session sockets accept is undocumented, so a Claude Code update could break delivery.
 
