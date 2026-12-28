@@ -96,21 +96,21 @@ Start-ScheduledTask -TaskName lanpeer`)
 			err = run("systemctl", "--user", "restart", "lanpeer")
 		}
 	default:
-		return errors.New("지원하지 않는 OS입니다: " + runtime.GOOS)
+		return errors.New("unsupported OS: " + runtime.GOOS)
 	}
 	if err != nil {
 		return err
 	}
 	for range 20 {
 		if _, err = ipcCall(ipcReq{Op: "status"}, time.Second); err == nil {
-			fmt.Println("설치 완료. 데몬이 실행 중입니다.")
+			fmt.Println("Installed. The daemon is running.")
 			firewallHelp()
 			return nil
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
 	dir, _ := dataDir()
-	return fmt.Errorf("서비스는 등록했지만 데몬이 응답하지 않습니다. %s 를 확인하세요: %w", filepath.Join(dir, "daemon.log"), err)
+	return fmt.Errorf("the service is registered but the daemon is not responding, see %s: %w", filepath.Join(dir, "daemon.log"), err)
 }
 
 func uninstall() error {
@@ -145,18 +145,18 @@ func uninstall() error {
 	if err := errors.Join(errs...); err != nil {
 		return err
 	}
-	fmt.Println("서비스와 키를 제거했습니다.")
+	fmt.Println("Removed the service and keys.")
 	if out, err := exec.Command("claude", "plugin", "uninstall", "lanpeer@lanpeer").CombinedOutput(); err != nil {
-		fmt.Printf("플러그인은 제거하지 못했습니다: %v %s\n", err, strings.TrimSpace(string(out)))
+		fmt.Printf("Could not remove the plugin: %v %s\n", err, strings.TrimSpace(string(out)))
 	} else {
-		fmt.Println("이 계정의 플러그인(훅과 비밀값)을 제거했습니다.")
+		fmt.Println("Removed this account's plugin (hooks and secret).")
 	}
-	fmt.Println("다른 Claude Code 계정에도 설치했다면 계정마다 실행하세요: claude plugin uninstall lanpeer@lanpeer")
+	fmt.Println("If other Claude Code accounts have the plugin, run this in each one: claude plugin uninstall lanpeer@lanpeer")
 	if _, err := os.Stat(filepath.Join(dir, "config.toml")); err == nil {
-		fmt.Println("직접 만든 설정은 남겨 두었습니다:", filepath.Join(dir, "config.toml"))
+		fmt.Println("Kept your own configuration:", filepath.Join(dir, "config.toml"))
 	}
 	if runtime.GOOS == "windows" {
-		fmt.Println("방화벽 규칙을 추가했다면 관리자 PowerShell에서: Remove-NetFirewallRule -DisplayName lanpeer*")
+		fmt.Println("If you added firewall rules, run this in an administrator PowerShell: Remove-NetFirewallRule -DisplayName lanpeer*")
 	}
 	return nil
 }

@@ -204,7 +204,7 @@ func (d *daemon) handleIPC(r ipcReq) ipcResp {
 		for _, s := range d.sessions {
 			mode := s.Mode
 			if mode == "" {
-				mode = "모드 모름"
+				mode = "mode unknown"
 			}
 			out.Sessions = append(out.Sessions, fmt.Sprintf("%s  ·  %s  ·  %s", d.peerName(s), baseName(s.Cwd), mode))
 		}
@@ -347,7 +347,7 @@ func call(k *keys, addr string, req wireReq) (resp wireResp, err error) {
 	}
 	rb, err := readFrame(c)
 	if err != nil {
-		return resp, fmt.Errorf("상대가 응답하지 않음 (비밀값 또는 시계가 다를 수 있음): %w", err)
+		return resp, fmt.Errorf("no answer from the other PC (its secret or clock may differ): %w", err)
 	}
 	plain, _, err := k.open(rb, "resp"+string(box[:24]))
 	if err != nil {
@@ -436,10 +436,10 @@ func (d *daemon) handleConn(c net.Conn) {
 func (d *daemon) send(r ipcReq) ipcResp {
 	fail := func(m string) ipcResp { return ipcResp{Msg: m} }
 	if r.Session == nil || r.Session.Socket == "" {
-		return fail("이 세션에는 메시지 소켓이 없어 보낼 수 없습니다.")
+		return fail("This session has no messaging socket, so it cannot send.")
 	}
 	if len(r.Body) > maxBody {
-		return fail(fmt.Sprintf("메시지가 너무 큽니다 (%d바이트, 최대 %d).", len(r.Body), maxBody))
+		return fail(fmt.Sprintf("The message is too large (%d bytes, the limit is %d).", len(r.Body), maxBody))
 	}
 	d.mu.Lock()
 	d.register(r.Session)
@@ -465,20 +465,20 @@ func (d *daemon) send(r ipcReq) ipcResp {
 	d.mu.Unlock()
 	switch {
 	case r.To == req.From:
-		return fail("자기 자신에게는 보낼 수 없습니다.")
+		return fail("A session cannot send to itself.")
 	case local && matches == 1:
 		ok, msg := d.receive(req)
 		return ipcResp{OK: ok, Msg: msg}
 	case k == nil:
-		return fail("lanpeer 비밀값이 설정되지 않았습니다.")
+		return fail("No lanpeer secret is set.")
 	case matches == 0:
-		return fail("'" + r.To + "'은(는) 지금 보이지 않습니다. ListAgents로 다시 확인하세요.")
+		return fail("'" + r.To + "' is not reachable right now. Check ListAgents again.")
 	case matches > 1:
-		return fail("'" + r.To + "' 이름을 여러 PC가 쓰고 있습니다. machine_name을 서로 다르게 설정하세요.")
+		return fail("'" + r.To + "' matches more than one session. Give each PC a different machine_name.")
 	}
 	resp, err := call(k, addr, req)
 	if err != nil {
-		return fail("전송 확인을 받지 못했습니다: " + err.Error())
+		return fail("Delivery was not confirmed: " + err.Error())
 	}
 	return ipcResp{OK: resp.OK, Msg: resp.Msg}
 }
@@ -489,7 +489,7 @@ var peerNameRe = regexp.MustCompile(`^lanpeer-[A-Za-z0-9-]{1,64}$`)
 
 func (d *daemon) receive(r wireReq) (bool, string) {
 	if !peerNameRe.MatchString(r.From) || len(r.Body) > maxBody {
-		return false, "잘못된 메시지입니다."
+		return false, "Invalid message."
 	}
 	// Bodies reach a terminal through `lanpeer inbox`: drop control characters.
 	body := strings.Map(func(c rune) rune {
@@ -511,7 +511,7 @@ func (d *daemon) receive(r wireReq) (bool, string) {
 	}
 	if s.Socket == "" {
 		d.mu.Unlock()
-		return false, "받는 쪽 PC에 그 세션이 없습니다. ListAgents로 다시 확인하세요."
+		return false, "That session no longer exists on the receiving PC. Check ListAgents again."
 	}
 	tries := d.attempts[r.From][:0]
 	for _, t := range d.attempts[r.From] {
@@ -523,30 +523,30 @@ func (d *daemon) receive(r wireReq) (bool, string) {
 	if len(tries) >= ratePerMinute {
 		d.attempts[r.From] = tries
 		d.mu.Unlock()
-		return false, fmt.Sprintf("분당 %d건 제한에 걸려 버려졌습니다. 잠시 뒤 다시 보내세요.", ratePerMinute)
+		return false, fmt.Sprintf("Dropped: over the limit of %d messages a minute. Try again shortly.", ratePerMinute)
 	}
 	for _, m := range d.accepted[r.From] {
 		if m.sum == sum && now.Sub(m.at) < time.Minute {
 			d.mu.Unlock()
-			return false, "1분 안에 같은 내용을 이미 받아 버려졌습니다."
+			return false, "Dropped: the same message was already received within the last minute."
 		}
 	}
 	d.accepted[r.From] = append(d.accepted[r.From], recentMsg{now, sum})
 	if (s.Mode == "" || s.Mode == "bypassPermissions") && !d.cfg.AllowBypass {
-		why := "세션이 bypassPermissions 모드"
+		why := "the session is in bypassPermissions mode"
 		if s.Mode == "" {
-			why = "세션의 권한 모드를 아직 모름"
+			why = "the session's permission mode is not known yet"
 		}
 		d.inbox = append(d.inbox, heldMsg{now, r.From, r.To, why, body})
 		if len(d.inbox) > maxInbox {
 			d.inbox = d.inbox[1:]
 		}
 		d.mu.Unlock()
-		return false, "전달되지 않고 받는 쪽 PC에 보류됐습니다 (" + why + "). 그 PC에서 사람이 `lanpeer inbox`로 볼 수 있으니 다시 보내지 마세요."
+		return false, "Not delivered: held on the receiving PC (" + why + "). The user can read it there with `lanpeer inbox`, so do not send it again."
 	}
 	d.mu.Unlock()
 
-	if err := deliver(s, fmt.Sprintf("[%s이 LAN에서 보냄. 답장 대상: %s]\n%s", r.From, r.From, body)); err != nil {
+	if err := deliver(s, fmt.Sprintf("[Sent by %s via lanpeer. Reply to: %s]\n%s", r.From, r.From, body)); err != nil {
 		d.log.Printf("deliver to %s: %v", id, err)
 		d.mu.Lock() // allow a retry of the same text
 		kept := d.accepted[r.From][:0]
@@ -557,9 +557,9 @@ func (d *daemon) receive(r wireReq) (bool, string) {
 		}
 		d.accepted[r.From] = kept
 		d.mu.Unlock()
-		return false, "상대 세션의 소켓에 쓰지 못했습니다."
+		return false, "Could not write to the receiving session's socket."
 	}
-	return true, "받는 쪽 lanpeer가 세션 소켓에 썼습니다. 상대가 읽었다는 뜻은 아닙니다."
+	return true, "The receiving lanpeer wrote the message to the session's socket. This does not mean it was read."
 }
 
 // deliver writes one message line to a session's inbox (undocumented format, seen in 2.1.358).
@@ -781,7 +781,7 @@ func runDaemon() error {
 		return err
 	}
 	if _, err := ipcCall(ipcReq{Op: "status"}, time.Second); err == nil {
-		return errors.New("이미 실행 중입니다")
+		return errors.New("already running")
 	}
 	logf, err := os.Create(filepath.Join(dir, "daemon.log"))
 	if err != nil {

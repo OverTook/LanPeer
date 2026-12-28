@@ -90,7 +90,7 @@ func TestSendAndReply(t *testing.T) {
 	var m struct{ Message struct{ Content string } }
 	json.Unmarshal([]byte(<-lines), &m)
 	me := a.peerName(*from)
-	if want := "[" + me + "이 LAN에서 보냄. 답장 대상: " + me + "]\n안녕 \"x\"[31m"; m.Message.Content != want {
+	if want := "[Sent by " + me + " via lanpeer. Reply to: " + me + "]\n안녕 \"x\"[31m"; m.Message.Content != want {
 		t.Fatalf("got %q want %q", m.Message.Content, want)
 	}
 	if r := a.handleIPC(ipcReq{Op: "send", Session: from, To: to, Body: "안녕 \"x\"\x1b[31m"}); r.OK {

@@ -125,8 +125,6 @@ Remote sessions are named `lanpeer-<PC name>-<4 characters>`.
 | `lanpeer keygen` | Generates a random secret |
 | `lanpeer install` / `uninstall` | Registers the service / removes the service, keys and plugin |
 
-The CLI and its messages are currently in Korean.
-
 ## ⚙️ Configuration
 
 Optional. To change the defaults, create `config.toml` in this folder:

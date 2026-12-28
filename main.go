@@ -9,14 +9,14 @@ import (
 	"time"
 )
 
-const usage = `사용법: lanpeer <명령>
-  install    데몬을 OS 서비스로 등록하고 시작
-  uninstall  서비스, 키, 플러그인 제거
-  status     데몬 상태와 이 PC의 세션
-  peers      LAN에서 찾은 세션
-  inbox      보류된 메시지
-  keygen     무작위 비밀값 생성
-  doctor     문제 점검
+const usage = `Usage: lanpeer <command>
+  install    Register the daemon as an OS service and start it
+  uninstall  Remove the service, keys and plugin
+  status     Show the daemon's state and the sessions on this PC
+  peers      List the sessions found on the LAN
+  inbox      Show held messages
+  keygen     Generate a random secret
+  doctor     Check for problems
 `
 
 func main() {
@@ -55,32 +55,32 @@ func main() {
 func show(cmd string) error {
 	st, err := ipcCall(ipcReq{Op: "status"}, 2*time.Second)
 	if err != nil {
-		return fmt.Errorf("데몬에 연결할 수 없습니다 (`lanpeer install`로 시작): %w", err)
+		return fmt.Errorf("cannot reach the daemon (start it with `lanpeer install`): %w", err)
 	}
 	switch cmd {
 	case "status":
-		fmt.Printf("이름 %s · TCP %d · UDP %d · 비밀값 %s\n", st.Name, st.TCPPort, st.UDPPort,
-			map[bool]string{true: "설정됨", false: "없음"}[st.HasKey])
-		fmt.Printf("이 PC의 세션 %d개, 다른 PC %d대, 보류된 메시지 %d건\n", len(st.Sessions), len(st.Machines), len(st.Inbox))
+		fmt.Printf("Name %s · TCP %d · UDP %d · secret %s\n", st.Name, st.TCPPort, st.UDPPort,
+			map[bool]string{true: "set", false: "not set"}[st.HasKey])
+		fmt.Printf("Sessions on this PC: %d, other PCs: %d, held messages: %d\n", len(st.Sessions), len(st.Machines), len(st.Inbox))
 		for _, s := range st.Sessions {
 			fmt.Println("  " + s)
 		}
 	case "peers":
 		for m, n := range st.Machines {
-			fmt.Printf("%s: 세션 %d개\n", m, n)
+			fmt.Printf("%s: %d session(s)\n", m, n)
 		}
 		for _, r := range st.Remotes {
 			fmt.Printf("  %s  ·  %s\n", r.Name, r.Folder)
 		}
 		if len(st.Machines) == 0 {
-			fmt.Println("찾은 PC가 없습니다. `lanpeer doctor`로 점검하세요.")
+			fmt.Println("No other PC found. Run `lanpeer doctor` to check.")
 		}
 	case "inbox":
 		for _, m := range st.Inbox {
 			fmt.Printf("%s  %s → %s (%s)\n%s\n\n", m.At.Format("01-02 15:04:05"), m.From, m.To, m.Why, m.Body)
 		}
 		if len(st.Inbox) == 0 {
-			fmt.Println("보류된 메시지가 없습니다.")
+			fmt.Println("No held messages.")
 		}
 	}
 	return nil

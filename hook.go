@@ -41,7 +41,7 @@ func runHook(in io.Reader, out io.Writer, ipc ipcFunc) {
 		name := os.Getenv("CLAUDE_PLUGIN_OPTION_MACHINE_NAME")
 		_, err := ipc(ipcReq{Op: "register", Session: s, Secret: os.Getenv("CLAUDE_PLUGIN_OPTION_SECRET"), MachineName: &name}, 4*time.Second)
 		if err != nil {
-			json.NewEncoder(out).Encode(map[string]string{"systemMessage": "lanpeer 데몬에 연결할 수 없습니다. `lanpeer install` 또는 `lanpeer doctor`를 실행하세요."})
+			json.NewEncoder(out).Encode(map[string]string{"systemMessage": "Cannot reach the lanpeer daemon. Run `lanpeer install` or `lanpeer doctor`."})
 		}
 	case "SessionEnd":
 		ipc(ipcReq{Op: "unregister", Session: s}, time.Second)

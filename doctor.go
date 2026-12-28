@@ -30,10 +30,10 @@ func doctor() error {
 	bad := 0
 	check := func(ok bool, good, fail string) {
 		if ok {
-			fmt.Println("[정상] " + good)
+			fmt.Println("[ok] " + good)
 		} else {
 			bad++
-			fmt.Println("[문제] " + fail)
+			fmt.Println("[problem] " + fail)
 		}
 	}
 	want := [3]int{2, 1, 224}
@@ -43,29 +43,29 @@ func doctor() error {
 	out, err := exec.Command("claude", "--version").Output()
 	v := strings.TrimSpace(string(out))
 	check(err == nil && versionAtLeast(v, want), "Claude Code "+v,
-		fmt.Sprintf("Claude Code %d.%d.%d 이상이 필요합니다 (지금: %q)", want[0], want[1], want[2], v))
+		fmt.Sprintf("Claude Code %d.%d.%d or later is required (found: %q)", want[0], want[1], want[2], v))
 
 	path, err := exec.LookPath("lanpeer")
-	check(err == nil, "PATH의 lanpeer: "+path, "lanpeer가 PATH에 없어 훅이 실행되지 않습니다")
+	check(err == nil, "lanpeer on PATH: "+path, "lanpeer is not on PATH, so the hooks cannot run")
 
 	st, err := ipcCall(ipcReq{Op: "status"}, 2*time.Second)
-	check(err == nil, "데몬 실행 중", fmt.Sprintf("데몬이 응답하지 않습니다. `lanpeer install`을 실행하세요 (%v)", err))
+	check(err == nil, "Daemon is running", fmt.Sprintf("The daemon is not responding. Run `lanpeer install` (%v)", err))
 	if err == nil {
 		// The daemon exits when it cannot bind, so a running one holds both ports.
-		fmt.Printf("[정상] 포트 TCP %d, UDP %d 사용 중\n", st.TCPPort, st.UDPPort)
-		check(st.HasKey, "비밀값 설정됨", "비밀값이 없습니다. 플러그인에 secret을 설정하고 새 세션을 시작하세요")
-		check(len(st.Machines) > 0, fmt.Sprintf("다른 PC %d대, 세션 %d개 발견", len(st.Machines), len(st.Remotes)),
-			"다른 PC를 찾지 못했습니다. 상대 데몬, 비밀값, 방화벽을 확인하고, 그래도 안 되면 config.toml에 peers를 지정하세요")
+		fmt.Printf("[ok] Listening on TCP %d, UDP %d\n", st.TCPPort, st.UDPPort)
+		check(st.HasKey, "Secret is set", "No secret is set. Set it in the plugin's options and start a new session")
+		check(len(st.Machines) > 0, fmt.Sprintf("Other PCs found: %d, sessions: %d", len(st.Machines), len(st.Remotes)),
+			"No other PC found. Check the other PC's daemon, secret and firewall. If that does not help, set peers in config.toml")
 		for name, s := range st.Skew {
-			check(false, "", fmt.Sprintf("%s의 시계가 %d초 어긋나 거절됩니다. 시각 동기화를 켜세요", name, s))
+			check(false, "", fmt.Sprintf("%s is rejected because its clock is off by %d seconds. Turn on time synchronization", name, s))
 		}
 	}
 	if b, _ := os.ReadFile("/proc/version"); strings.Contains(strings.ToLower(string(b)), "microsoft") {
-		fmt.Println("[안내] WSL입니다. NAT 모드에서는 LAN 탐색이 안 될 수 있습니다. mirrored 네트워크 모드를 쓰거나 peers를 지정하세요.")
+		fmt.Println("[note] This is WSL. LAN discovery may not work in NAT mode. Use mirrored networking or set peers.")
 	}
 	firewallHelp()
 	if bad > 0 {
-		return fmt.Errorf("문제 %d건", bad)
+		return fmt.Errorf("%d problem(s) found", bad)
 	}
 	return nil
 }
@@ -75,7 +75,7 @@ func firewallHelp() {
 	dir, _ := dataDir()
 	cfg, err := loadConfig(dir)
 	if err != nil {
-		fmt.Println("[문제] config.toml:", err)
+		fmt.Println("[problem] config.toml:", err)
 		return
 	}
 	switch runtime.GOOS {
@@ -86,19 +86,19 @@ if (Get-NetFirewallRule -DisplayName 'lanpeer*' -ErrorAction SilentlyContinue | 
 if (Get-NetFirewallApplicationFilter -Program ` + psQuote(exe) + ` -ErrorAction SilentlyContinue | Get-NetFirewallRule | Where-Object {$_.Enabled -eq 'True' -and $_.Action -eq 'Block'}) {'block'}
 if (Get-NetConnectionProfile | Where-Object {$_.NetworkCategory -eq 'Public'}) {'public'}`)
 		if err != nil {
-			fmt.Println("[안내] 방화벽 상태를 읽지 못했습니다:", err)
+			fmt.Println("[note] Could not read the firewall state:", err)
 		}
 		if strings.Contains(out, "block") {
-			fmt.Println("[문제] Windows 방화벽에 lanpeer 차단 규칙이 있습니다. 차단은 허용보다 우선하니 '고급 보안이 포함된 Windows Defender 방화벽'에서 지우세요.")
+			fmt.Println("[problem] Windows Firewall has a rule that blocks lanpeer. Block rules override allow rules, so delete it in 'Windows Defender Firewall with Advanced Security'.")
 		}
 		if strings.Contains(out, "public") {
-			fmt.Println("[안내] '공용'으로 설정된 네트워크가 있습니다. 아래 규칙은 '개인' 네트워크에만 적용됩니다.")
+			fmt.Println("[note] A connected network is set to Public. lanpeer's firewall rules apply to Private networks only.")
 		}
 		if strings.Contains(out, "allow") {
-			fmt.Println("[정상] 방화벽 허용 규칙 있음")
+			fmt.Println("[ok] Firewall allow rule found")
 			return
 		}
-		fmt.Println("[안내] 방화벽 허용 규칙이 없습니다. 관리자 PowerShell에서 직접 실행하세요:")
+		fmt.Println("[note] No firewall allow rule found. Run these yourself in an administrator PowerShell:")
 		for _, r := range []struct {
 			proto string
 			port  int
@@ -107,13 +107,13 @@ if (Get-NetConnectionProfile | Where-Object {$_.NetworkCategory -eq 'Public'}) {
 				r.proto, r.proto, r.port, psQuote(exe))
 		}
 	case "darwin":
-		fmt.Println("[안내] macOS가 로컬 네트워크 접근이나 수신 연결 허용을 물으면 허용하세요 (시스템 설정 > 개인정보 보호 및 보안 > 로컬 네트워크).")
+		fmt.Println("[note] If macOS asks about local network access or incoming connections, allow them (System Settings > Privacy & Security > Local Network).")
 	case "linux":
 		if _, err := exec.LookPath("ufw"); err == nil {
-			fmt.Printf("[안내] ufw를 쓴다면: sudo ufw allow %d/udp && sudo ufw allow %d/tcp\n", cfg.UDPPort, cfg.TCPPort)
+			fmt.Printf("[note] If you use ufw: sudo ufw allow %d/udp && sudo ufw allow %d/tcp\n", cfg.UDPPort, cfg.TCPPort)
 		}
 		if _, err := exec.LookPath("firewall-cmd"); err == nil {
-			fmt.Printf("[안내] firewalld를 쓴다면: sudo firewall-cmd --permanent --add-port=%d/udp --add-port=%d/tcp && sudo firewall-cmd --reload\n", cfg.UDPPort, cfg.TCPPort)
+			fmt.Printf("[note] If you use firewalld: sudo firewall-cmd --permanent --add-port=%d/udp --add-port=%d/tcp && sudo firewall-cmd --reload\n", cfg.UDPPort, cfg.TCPPort)
 		}
 	}
 }
