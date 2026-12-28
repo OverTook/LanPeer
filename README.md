@@ -54,18 +54,22 @@ Replies take the same path in reverse. If the daemon is not running, Claude Code
 
 ## 🚀 Install
 
-Do this **on every PC**. You need Go 1.26 or later and Claude Code 2.1.224 or later (2.1.234 on native Windows).
+Do this **on every PC**. You need Claude Code 2.1.224 or later (2.1.234 on native Windows).
 
 > [!IMPORTANT]
 > lanpeer opens ports and broadcasts on the network. Before using it at work, check that your company's security policy allows this, and use different secrets for work and home.
 
-**1. Install the binary.** `lanpeer` must be on your PATH for the hooks to run (the default location is `~/go/bin`).
+**1. Download the binary** for your PC from the [latest release](https://github.com/OverTook/LanPeer/releases/latest).
 
-```sh
-git clone https://github.com/OverTook/LanPeer.git
-cd LanPeer
-go install .
-```
+| | Intel / AMD | ARM |
+|---|---|---|
+| Windows | `lanpeer-windows-amd64.zip` | `lanpeer-windows-arm64.zip` |
+| macOS | `lanpeer-darwin-amd64.tar.gz` | `lanpeer-darwin-arm64.tar.gz` (Apple silicon) |
+| Linux | `lanpeer-linux-amd64.tar.gz` | `lanpeer-linux-arm64.tar.gz` |
+
+Extract it and move `lanpeer` (`lanpeer.exe` on Windows) to a folder on your PATH, or the hooks cannot run. If you used Claude Code's native installer, `~/.local/bin` is already on it.
+
+The binaries are not code-signed. On macOS, clear the download flag with `xattr -d com.apple.quarantine ~/.local/bin/lanpeer`. On Windows, SmartScreen may ask you to confirm.
 
 **2. Register the daemon as a service.** If it prints firewall commands, run them yourself.
 
@@ -93,12 +97,16 @@ lanpeer doctor
 ```
 
 <details>
-<summary>Building for another OS, and updating</summary>
+<summary>Building from source, and updating</summary>
 
 <br>
 
+With Go 1.26 or later, this installs to `~/go/bin`, which must be on your PATH:
+
 ```sh
-CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o lanpeer .
+git clone https://github.com/OverTook/LanPeer.git
+cd LanPeer
+go install .
 ```
 
 Windows cannot overwrite a running executable. To update there, run `lanpeer uninstall` first and then install again.

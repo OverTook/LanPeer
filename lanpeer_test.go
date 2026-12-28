@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -37,7 +38,12 @@ func startDaemon(t *testing.T, name, secret string) (*daemon, string) {
 // fakeSession listens like a Claude Code inbox and returns the lines it receives.
 func fakeSession(t *testing.T, mode string) (*session, chan string) {
 	t.Helper()
-	addr := filepath.Join(t.TempDir(), "s")
+	dir, err := os.MkdirTemp("", "lp") // t.TempDir() can exceed macOS's 104-byte socket path limit
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	addr := filepath.Join(dir, "s")
 	if runtime.GOOS == "windows" {
 		addr = `\\.\pipe\lanpeer-test-` + strings.NewReplacer(`\`, "-", ":", "-").Replace(addr)
 	}
