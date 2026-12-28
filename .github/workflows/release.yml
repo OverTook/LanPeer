@@ -42,10 +42,12 @@ jobs:
       - name: Build
         run: |
           mkdir dist
+          sh third_party_licenses.sh > THIRD_PARTY_LICENSES
+          notices="LICENSE THIRD_PARTY_LICENSES"
           for os in windows darwin linux; do for arch in amd64 arm64; do
             bin=lanpeer; [ $os = windows ] && bin=lanpeer.exe
             CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w" -o $bin .
-            if [ $os = windows ]; then zip -q dist/lanpeer-$os-$arch.zip $bin; else tar czf dist/lanpeer-$os-$arch.tar.gz $bin; fi
+            if [ $os = windows ]; then zip -q dist/lanpeer-$os-$arch.zip $bin $notices; else tar czf dist/lanpeer-$os-$arch.tar.gz $bin $notices; fi
             rm $bin
           done; done
           cd dist && sha256sum * > SHA256SUMS

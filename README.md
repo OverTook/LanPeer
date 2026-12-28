@@ -263,4 +263,4 @@ This removes the service, the keys and the plugin for the current account. Clean
 
 ## 📄 License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Each release archive also contains the licenses of the libraries it includes.
