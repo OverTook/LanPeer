@@ -54,8 +54,11 @@ func doctor() error {
 		// The daemon exits when it cannot bind, so a running one holds both ports.
 		fmt.Printf("[ok] Listening on TCP %d, UDP %d\n", st.TCPPort, st.UDPPort)
 		check(st.HasKey, "Secret is set", "No secret is set. Set it in the plugin's options and start a new session")
-		check(len(st.Machines) > 0, fmt.Sprintf("Other PCs found: %d, sessions: %d", len(st.Machines), len(st.Remotes)),
-			"No other PC found. Check the other PC's daemon, secret and firewall. If that does not help, set peers in config.toml")
+		if len(st.Machines) > 0 {
+			fmt.Printf("[ok] Other PCs found: %d, sessions: %d\n", len(st.Machines), len(st.Remotes))
+		} else {
+			fmt.Println("[note] No other PC found. This is normal if lanpeer runs only on this PC. Otherwise check the other PC's daemon, secret and firewall, or set peers in config.toml")
+		}
 		for name, s := range st.Skew {
 			check(false, "", fmt.Sprintf("%s is rejected because its clock is off by %d seconds. Turn on time synchronization", name, s))
 		}
