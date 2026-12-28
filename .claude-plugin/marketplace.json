@@ -1,0 +1,7 @@
+{
+  "name": "lanpeer",
+  "owner": { "name": "lanpeer" },
+  "plugins": [
+    { "name": "lanpeer", "source": "./plugin", "description": "같은 LAN에 있는 내 PC들의 Claude Code 세션을 ListAgents / SendMessage로 연결" }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "lanpeer",
+  "version": "0.1.0",
+  "description": "같은 LAN에 있는 내 PC들의 Claude Code 세션을 ListAgents / SendMessage로 연결",
+  "userConfig": {
+    "secret": {
+      "type": "string",
+      "title": "공유 비밀값",
+      "description": "모든 PC에 같은 값을 넣으세요. `lanpeer keygen`으로 만든 키 또는 12자 이상의 비밀번호",
+      "sensitive": true,
+      "required": true
+    },
+    "machine_name": {
+      "type": "string",
+      "title": "이 PC의 이름",
+      "description": "선택. 비우면 호스트 이름을 씁니다 (영문, 숫자, 하이픈)"
+    }
+  }
+}
